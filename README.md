@@ -33,9 +33,9 @@ own risk.
 | Phone | Android, 64-bit ARM |
 | App ID | `com.mastergram.android` |
 
-1. Open **Releases**, then **Private build**, and download `Instagram.apk`.
-2. Open the file and allow your browser or file manager to install apps.
-3. Log in.
+No APK is published here: it would contain Instagram's own code, which is not
+ours to share. [Build your own](#build), then open `Instagram.apk` on your phone,
+allow the install and log in.
 
 It installs next to the official Instagram app. Settings open from the
 Instagram* icon at the top of your profile, or by long-pressing the first
@@ -48,9 +48,17 @@ There is no in-app updater. A newer Instagram version needs a new build.
 
 Builds run on GitHub Actions. Nothing needs to be installed.
 
+Fork this repository first. Create a signing key once, on any computer with Java:
+
+```
+keytool -genkeypair -keystore signing-key.p12 -storetype PKCS12 \
+  -keyalg RSA -keysize 4096 -validity 10000 -alias key -dname CN=mod
+base64 -w0 signing-key.p12
+```
+
 1. In **Settings → Secrets and variables → Actions**, add:
-   - `SIGNING_KEY_B64`: your `signing-key.p12`, Base64-encoded
-   - `SIGNING_PASSWORD`: its password
+   - `SIGNING_KEY_B64`: the output of the second command
+   - `SIGNING_PASSWORD`: the password you chose
 2. In **Actions → Build APK**, choose **Run workflow**. A push to `main` that
    changes `build.sh` or the workflow file also starts it.
 3. `Instagram.apk` appears in the draft release `private-build`.
