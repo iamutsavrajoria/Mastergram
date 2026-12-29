@@ -60,7 +60,7 @@ base64 -w0 signing-key.p12
    - `SIGNING_KEY_B64`: the output of the second command
    - `SIGNING_PASSWORD`: the password you chose
 2. In **Actions → Build APK**, choose **Run workflow**. A push to `main` that
-   changes `build.sh` or the workflow file also starts it.
+   changes the code, `build.sh` or the workflow also starts it.
 3. `Instagram.apk` appears in the draft release `private-build`.
 
 The workflow downloads Instagram, checks that Meta signed it, applies the

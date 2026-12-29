@@ -8,7 +8,6 @@ import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
-import com.mastergram.patches.chatsfirst.chatsfirstAssetsPatch
 import com.mastergram.patches.shared.Constants.COMPATIBILITY_INSTAGRAM
 import com.mastergram.patches.shared.Constants.EXTENSION
 
@@ -53,8 +52,6 @@ val settingsEntryPointPatch = bytecodePatch(
 
     extendWith(EXTENSION)
 
-    // The card presenting ChatsFirst mode, shown from this entry point, needs its screenshot.
-    dependsOn(chatsfirstAssetsPatch)
     // Its page and card titles are set in the brand typeface.
     dependsOn(settingsFontPatch)
 
