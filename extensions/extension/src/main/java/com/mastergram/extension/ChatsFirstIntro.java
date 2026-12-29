@@ -3,34 +3,21 @@ package com.mastergram.extension;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.Context;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.graphics.Outline;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.ViewOutlineProvider;
 import android.view.Window;
 import android.widget.Button;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import java.io.InputStream;
-
 /**
- * A one-time card presenting ChatsFirst mode, with a screenshot of it, shown
- * after the update that brings it: between the "follow the official account"
- * card and "What's new". "Turn it on" switches the mode on and restarts the app
+ * A one-time card presenting ChatsFirst mode. "Turn it on" switches the mode on and restarts the app
  * the way the settings' Done does; anything else leaves it off, and the switch
  * stays first in the settings.
- *
- * The screenshot is not in the extension (which is code only): the ChatsFirst
- * assets patch adds it to the APK's assets. Without it the card simply shows no
- * picture.
  *
  * Skipped on a fresh install, where the first-run guide to the settings comes
  * first (it appears on a later launch instead), when the mode is already on,
@@ -39,13 +26,10 @@ import java.io.InputStream;
 public final class ChatsFirstIntro {
 
     /** Path inside the APK's assets, written by the ChatsFirst assets patch. */
-    private static final String SCREENSHOT = "mastergram/chatsfirst.jpg";
 
     /** Let the window behind settle, as for the other launch cards. */
     private static final long SHOW_DELAY_MS = 400L;
 
-    /** Most of the screen the screenshot may take before it scales down. */
-    private static final float SCREENSHOT_MAX_SCREEN_FRACTION = 0.5f;
 
     private ChatsFirstIntro() {}
 
@@ -110,15 +94,6 @@ public final class ChatsFirstIntro {
             body.setPadding(0, Settings.dp(context, 10), 0, 0);
             card.addView(body);
 
-            ImageView screenshot = screenshot(context);
-            if (screenshot != null) {
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                lp.setMargins(0, Settings.dp(context, 20), 0, 0);
-                card.addView(screenshot, lp);
-                // The picture is what gives way on a short screen, never the buttons.
-                Settings.boundToFrame(frame, card, screenshot);
-            }
 
             LinearLayout buttons = new LinearLayout(context);
             buttons.setOrientation(LinearLayout.HORIZONTAL);
@@ -161,44 +136,5 @@ public final class ChatsFirstIntro {
         } catch (Throwable t) {
             return false;
         }
-    }
-
-    /** The bundled screenshot, rounded and bounded, or null if the APK has none. */
-    private static ImageView screenshot(Context context) {
-        Bitmap bitmap;
-        try (InputStream in = context.getAssets().open(SCREENSHOT)) {
-            bitmap = BitmapFactory.decodeStream(in);
-        } catch (Throwable t) {
-            return null;
-        }
-        if (bitmap == null) return null;
-
-        ImageView image = new ImageView(context);
-        image.setImageBitmap(bitmap);
-        image.setAdjustViewBounds(true);
-        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        image.setMaxHeight((int) (context.getResources().getDisplayMetrics().heightPixels
-                * SCREENSHOT_MAX_SCREEN_FRACTION));
-        image.setContentDescription("Instagram with Chats first on: stories on top of Messages");
-        // Round the picture's own corners, whatever size it ends up drawn at.
-        final float radius = Settings.dp(context, 16);
-        image.setOutlineProvider(new ViewOutlineProvider() {
-            @Override
-            public void getOutline(View view, Outline outline) {
-                ImageView iv = (ImageView) view;
-                android.graphics.drawable.Drawable d = iv.getDrawable();
-                if (d == null) return;
-                // The drawn picture, centred and scaled to fit, not the whole view.
-                float scale = Math.min((float) view.getWidth() / d.getIntrinsicWidth(),
-                        (float) view.getHeight() / d.getIntrinsicHeight());
-                int w = Math.round(d.getIntrinsicWidth() * scale);
-                int h = Math.round(d.getIntrinsicHeight() * scale);
-                int left = (view.getWidth() - w) / 2;
-                int top = (view.getHeight() - h) / 2;
-                outline.setRoundRect(left, top, left + w, top + h, radius);
-            }
-        });
-        image.setClipToOutline(true);
-        return image;
     }
 }

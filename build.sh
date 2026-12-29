@@ -22,8 +22,8 @@
 # to sign with mastergram.keystore. That keystore is PKCS12, which the Morphe
 # CLI cannot read (it expects BKS), so the APK is built unsigned and signed with
 # the Android SDK's apksigner — this reproduces the existing release signature,
-# so users update in place without uninstalling. Override the keystore/alias
-# with MASTERGRAM_KEYSTORE / MASTERGRAM_KEY_ALIAS. Without a keystore password
+# so users update in place without uninstalling. Override the keystore
+# (a single-key PKCS12 file) with MASTERGRAM_KEYSTORE. Without a keystore password
 # the CLI signs with a throwaway key (fine for testing, not for release).
 set -euo pipefail
 
@@ -69,8 +69,6 @@ JAVA_BIN="${JAVA_BIN:-java}"
 
 # Signing material. apksigner ships with the Android SDK build-tools.
 KEYSTORE="${MASTERGRAM_KEYSTORE:-$DIR/mastergram.keystore}"
-# The existing signing key was created under this alias.
-KEY_ALIAS="${MASTERGRAM_KEY_ALIAS:-feurstagram}"
 APKSIGNER=""
 if [ -n "${ANDROID_HOME:-}" ]; then
     APKSIGNER="$(ls -t "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | head -1 || true)"
@@ -210,7 +208,7 @@ ARGS+=("$APK")
 "$JAVA_BIN" "${ARGS[@]}"
 
 if [ "$SIGN_WITH_APKSIGNER" -eq 1 ]; then
-    echo "    signing with apksigner ($(basename "$KEYSTORE"), alias $KEY_ALIAS)"
+    echo "    signing with apksigner ($(basename "$KEYSTORE"))"
     # Force v1+v2+v3 so the signature is accepted across the whole user base's
     # devices and matches the schemes prior releases shipped; v4 (the .idsig
     # sidecar) is only useful for adb incremental install, so leave it off.
@@ -218,7 +216,6 @@ if [ "$SIGN_WITH_APKSIGNER" -eq 1 ]; then
     export MASTERGRAM_KEY_PASS="${MASTERGRAM_KEY_PASS:-$MASTERGRAM_KEYSTORE_PASS}"
     "$APKSIGNER" sign \
         --ks "$KEYSTORE" \
-        --ks-key-alias "$KEY_ALIAS" \
         --ks-pass env:MASTERGRAM_KEYSTORE_PASS \
         --key-pass env:MASTERGRAM_KEY_PASS \
         --v1-signing-enabled true \

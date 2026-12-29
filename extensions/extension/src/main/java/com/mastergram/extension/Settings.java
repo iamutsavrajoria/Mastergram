@@ -700,7 +700,7 @@ public final class Settings {
                 () -> pages.open("Display and popups", "How Instagram looks and talks to you.",
                         Settings::buildDisplay));
         addSectionRow(context, app, "heart", "About", "Made by Utsav Rajoria",
-                () -> pages.open("Utsav Rajoria", "Creator of this app. Built on FeurStagram and Piko (GPLv3).",
+                () -> pages.open("Utsav Rajoria", "Creator of this app. Free software under GPLv3.",
                         Settings::buildAbout));
         sealGroup(context, app);
     }

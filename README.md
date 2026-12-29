@@ -71,9 +71,7 @@ app. **Keep the release a draft.** Publishing it makes the APK public.
 | `.github/` | The build workflow |
 | `tests/` | Tests for the response filter: `python3 -m pytest tests` |
 
-## Credits and licence
+## Licence
 
-A modified version of [FeurStagram](https://github.com/jean-voila/FeurStagram),
-using [Morphe](https://morphe.software) and
-[Piko](https://github.com/crimera/piko). Licensed under
-[GPLv3](LICENSE); see [NOTICE](NOTICE).
+Instagram* is free software under the [GNU GPLv3](LICENSE), with no warranty.
+Copyright notices and attributions are in [NOTICE](NOTICE).
