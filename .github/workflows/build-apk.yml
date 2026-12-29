@@ -1,0 +1,182 @@
+# Builds the personal "Instagram*" APK with no manual steps.
+#
+# Runs on a push to main that changes this file or build.sh, or from "Run workflow". It downloads
+# Instagram, refuses it unless every APK inside is signed by Meta, patches it,
+# and attaches the result to a DRAFT release tagged "private-build", which only
+# people with write access can see.
+#
+# NEVER publish that release: it holds a modified copy of Meta's app and the
+# signing key for your builds.
+name: Build APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/build-apk.yml, build.sh]
+
+permissions:
+  contents: write
+  packages: read
+
+concurrency: build-apk
+
+env:
+  IG_VERSION: "458.0.0.58.163" # the only version both patch sets support
+  IG_VERSION_CODE: "386421780" # 64-bit build; the last digit only varies by screen density
+  # SHA-256 of Meta's two Instagram signing certificates (original, rotated).
+  META_CERTS: "5f3e50f435583c9ae626302a71f7340044087a7e2c60adacfc254205a993e305 3a10c50c18ba937506c2875e9047be74f8fd8b86fae2ff9feaa50a81fcb4c014"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Prepare the private draft release
+        run: |
+          if ! gh release view private-build >/dev/null 2>&1; then
+            gh release create private-build --draft --title "Private build (do not publish)" \
+              --notes "Download Instagram.apk. Do NOT publish this release."
+          fi
+          [ "$(gh release view private-build --json isDraft --jq .isDraft)" = "true" ] \
+            || { echo "::error::The private-build release is published. Delete it and run again."; exit 1; }
+
+      - name: Download Instagram
+        run: |
+          git clone -q https://github.com/EFForg/apkeep "$RUNNER_TEMP/apkeep"
+          git -C "$RUNNER_TEMP/apkeep" checkout -q 3356f137e34b50c3ae198d23d09dd2aab8799310
+          # Stock apkeep takes the first build of a version, which is 32-bit.
+          python3 -I .github/scripts/pick-build.py "$RUNNER_TEMP/apkeep/src/download_sources/apkpure.rs"
+          cargo install --locked --path "$RUNNER_TEMP/apkeep"
+          export IG_URL_PREFIX="$(printf %s "com.instagram.android_${IG_VERSION_CODE:0:8}" | base64 -w0)"
+          mkdir -p download
+          apkeep -a "com.instagram.android@$IG_VERSION" -d apk-pure \
+            -o 'acknowledge_dangers=true,arch=arm64-v8a' download | grep -v '^OFFERED'
+          ls -l download
+
+      - name: Check that Meta signed it
+        run: |
+          APKSIGNER="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          AAPT2="$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)"
+          shopt -s nullglob
+          files=(download/*)
+          [ "${#files[@]}" -eq 1 ] || { echo "::error::Expected one downloaded file, got ${#files[@]}."; exit 1; }
+          mkdir -p verify input
+          case "${files[0]}" in
+            *.apk) cp "${files[0]}" verify/base.apk ;;
+            *) python3 -I - "${files[0]}" <<'PY'
+          import os, shutil, sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              names = [n for n in z.namelist() if n.endswith(".apk")]
+              flat = [os.path.basename(n) for n in names]
+              assert names and len(set(flat)) == len(flat), "bad bundle"
+              for n, f in zip(names, flat):
+                  with z.open(n) as src, open(os.path.join("verify", f), "wb") as dst:
+                      shutil.copyfileobj(src, dst)
+          PY
+            ;;
+          esac
+          base=""
+          for apk in verify/*.apk; do
+            out="$("$APKSIGNER" verify --print-certs "$apk")" \
+              || { echo "::error::Broken signature on $apk"; exit 1; }
+            certs="$(echo "$out" | grep 'certificate SHA-256 digest' | grep -vi 'source stamp' | awk '{print $NF}' || true)"
+            [ -n "$certs" ] || { echo "::error::No certificate found on $apk"; exit 1; }
+            for c in $certs; do
+              case " $META_CERTS " in
+                *" $c "*) ;;
+                *) echo "::error::$apk is NOT signed by Meta (certificate $c). Stopping."; exit 1 ;;
+              esac
+            done
+            badging="$("$AAPT2" dump badging "$apk" 2>/dev/null | head -1)"
+            echo "$apk: $badging"
+            echo "$badging" | grep -q "name='com.instagram.android'" \
+              || { echo "::error::$apk is not Instagram."; exit 1; }
+            if ! echo "$badging" | grep -q " split='"; then
+              base="$badging"
+            fi
+          done
+          echo "$base" | grep -q "versionName='$IG_VERSION'" \
+            || { echo "::error::Wrong version downloaded: $base"; exit 1; }
+          echo "$base" | grep -qE "versionCode='${IG_VERSION_CODE:0:8}[0-9]'" \
+            || { echo "::error::Wrong build downloaded: $base"; exit 1; }
+          libs="$(for apk in verify/*.apk; do unzip -Z1 "$apk" | grep '^lib/' || true; done)"
+          echo "$libs" | grep -q '^lib/arm64-v8a/' \
+            || { echo "::error::This is not the 64-bit build."; exit 1; }
+          if [ "$(ls verify/*.apk | wc -l)" -eq 1 ]; then
+            cp verify/*.apk input/instagram.apk
+          else
+            (cd verify && zip -q -0 ../input/instagram.apks ./*.apk)
+          fi
+
+      - name: Download build tools
+        run: |
+          mkdir -p tools jars
+          gh release download v2.9.0 -R MorpheApp/morphe-desktop -p '*.jar' -D jars
+          mv "$(ls -S jars/*.jar | head -1)" tools/morphe-desktop-ci.jar
+          gh release download V1.4.9 -R REAndroid/APKEditor -p 'APKEditor-1.4.9.jar' -D tools
+          echo "a9cd40df818845456be6d696de6110c89edf4b0a0580cb83438ed6b25a366e67  tools/APKEditor-1.4.9.jar" | sha256sum -c
+          gh release download v3.13.0 -R crimera/piko -p '*.mpp' -D jars
+          mv "$(ls -S jars/*.mpp | head -1)" tools/piko.mpp
+          echo "3da858a137836cf0c98499183320d8689a4df90c7fc62e560156ff6c9d4b54bd  tools/morphe-desktop-ci.jar" | sha256sum -c
+          echo "162c39958cc8fe30ad39ccacf3192f62489a887837d67f051947589f341edbdb  tools/piko.mpp" | sha256sum -c
+
+      # The same key every time, so updates install over the previous build.
+      # Actions secrets first; otherwise the copy in the draft release.
+      - name: Get the signing key
+        id: key
+        env:
+          SIGNING_KEY_B64: ${{ secrets.SIGNING_KEY_B64 }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/signing" && cd "$RUNNER_TEMP/signing"
+          if [ -n "$SIGNING_KEY_B64" ] && [ -n "$SIGNING_PASSWORD" ]; then
+            printf %s "$SIGNING_KEY_B64" | base64 -d > signing-key.p12
+            printf '%s\n' "$SIGNING_PASSWORD" > signing-password.txt
+          elif gh release view private-build --json assets --jq '.assets[].name' | grep -qx signing-key.p12; then
+            gh release download private-build -p signing-key.p12 -p signing-password.txt
+          else
+            echo "::warning::No signing key: test build only, nothing is uploaded."
+            exit 0
+          fi
+          echo "found=true" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f "$RUNNER_TEMP/signing/signing-key.p12" ]; then
+            MASTERGRAM_KEYSTORE_PASS="$(cat "$RUNNER_TEMP/signing/signing-password.txt")"
+            echo "::add-mask::$MASTERGRAM_KEYSTORE_PASS"
+            export MASTERGRAM_KEYSTORE_PASS
+            export MASTERGRAM_KEYSTORE="$RUNNER_TEMP/signing/signing-key.p12"
+          fi
+          ./build.sh input/instagram.apk* --clone --download
+
+      - name: Put the APK in the draft release
+        if: steps.key.outputs.found == 'true'
+        run: gh release upload private-build Instagram.apk --clobber
+
+      - name: Fail if there was no key
+        if: steps.key.outputs.found != 'true'
+        run: |
+          echo "::error::The code built, but there is no signing key. Add SIGNING_KEY_B64 and SIGNING_PASSWORD."
+          exit 1
+
+      - name: Keep the patch report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: patch-report
+          path: build/patch-report*.json
+          if-no-files-found: ignore

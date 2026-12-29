@@ -1,0 +1,18 @@
+Instagram* (mastergram)
+=======================
+
+Copyright (C) 2026 Utsav Rajoria (https://github.com/iamutsavrajoria)
+
+Licensed under the GNU General Public License v3.0 (see LICENSE).
+
+This is a modified version, changed in December 2026, of:
+
+- FeurStagram (https://github.com/jean-voila/FeurStagram),
+  Copyright (C) FeurStagram contributors, GPLv3.
+
+It is built with and attributes these GPLv3 works:
+
+- Morphe (https://morphe.software), the patcher and Gradle tooling. The
+  "Morphe" name is used only descriptively; this is an independent project.
+- Piko (https://github.com/crimera/piko): the media download patch, and some
+  patch approaches adapted from it.
