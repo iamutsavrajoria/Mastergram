@@ -5,14 +5,13 @@
 # and attaches the result to a DRAFT release tagged "private-build", which only
 # people with write access can see.
 #
-# NEVER publish that release: it holds a modified copy of Meta's app and the
-# signing key for your builds.
+# NEVER publish that release: it holds a modified copy of Meta's app.
 name: Build APK
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [.github/workflows/build-apk.yml, build.sh, 'patches/**', 'extensions/**']
+    paths: [.github/workflows/build-apk.yml, build.sh, 'patches/**', 'extensions/**', 'tests/**']
 
 permissions:
   contents: write
@@ -131,44 +130,44 @@ jobs:
           echo "3da858a137836cf0c98499183320d8689a4df90c7fc62e560156ff6c9d4b54bd  tools/morphe-desktop-ci.jar" | sha256sum -c
           echo "162c39958cc8fe30ad39ccacf3192f62489a887837d67f051947589f341edbdb  tools/piko.mpp" | sha256sum -c
 
+      - name: Run the tests
+        run: python3 -m unittest discover -s tests
+
+      # The signing key is not there yet: build code downloaded from other sites
+      # runs in this step.
+      - name: Build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MASTERGRAM_UNSIGNED: "1"
+        run: ./build.sh input/instagram.apk* --clone --download
+
       # The same key every time, so updates install over the previous build.
-      # Actions secrets first; otherwise the copy in the draft release.
-      - name: Get the signing key
-        id: key
+      - name: Sign
+        id: sign
         env:
           SIGNING_KEY_B64: ${{ secrets.SIGNING_KEY_B64 }}
           SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
         run: |
-          mkdir -p "$RUNNER_TEMP/signing" && cd "$RUNNER_TEMP/signing"
-          if [ -n "$SIGNING_KEY_B64" ] && [ -n "$SIGNING_PASSWORD" ]; then
-            printf %s "$SIGNING_KEY_B64" | base64 -d > signing-key.p12
-            printf '%s\n' "$SIGNING_PASSWORD" > signing-password.txt
-          elif gh release view private-build --json assets --jq '.assets[].name' | grep -qx signing-key.p12; then
-            gh release download private-build -p signing-key.p12 -p signing-password.txt
-          else
+          if [ -z "$SIGNING_KEY_B64" ] || [ -z "$SIGNING_PASSWORD" ]; then
             echo "::warning::No signing key: test build only, nothing is uploaded."
             exit 0
           fi
-          echo "found=true" >> "$GITHUB_OUTPUT"
-
-      - name: Build
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          if [ -f "$RUNNER_TEMP/signing/signing-key.p12" ]; then
-            MASTERGRAM_KEYSTORE_PASS="$(cat "$RUNNER_TEMP/signing/signing-password.txt")"
-            echo "::add-mask::$MASTERGRAM_KEYSTORE_PASS"
-            export MASTERGRAM_KEYSTORE_PASS
-            export MASTERGRAM_KEYSTORE="$RUNNER_TEMP/signing/signing-key.p12"
-          fi
-          ./build.sh input/instagram.apk* --clone --download
+          APKSIGNER="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          key="$RUNNER_TEMP/signing-key.p12"
+          trap 'rm -f "$key"' EXIT
+          printf %s "$SIGNING_KEY_B64" | base64 -d > "$key"
+          "$APKSIGNER" sign --ks "$key" --ks-pass env:SIGNING_PASSWORD --key-pass env:SIGNING_PASSWORD \
+            --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+            --v4-signing-enabled false Instagram.apk
+          "$APKSIGNER" verify --print-certs Instagram.apk | grep -i 'SHA-256' | head -1
+          echo "done=true" >> "$GITHUB_OUTPUT"
 
       - name: Put the APK in the draft release
-        if: steps.key.outputs.found == 'true'
+        if: steps.sign.outputs.done == 'true'
         run: gh release upload private-build Instagram.apk --clobber
 
       - name: Fail if there was no key
-        if: steps.key.outputs.found != 'true'
+        if: steps.sign.outputs.done != 'true'
         run: |
           echo "::error::The code built, but there is no signing key. Add SIGNING_KEY_B64 and SIGNING_PASSWORD."
           exit 1

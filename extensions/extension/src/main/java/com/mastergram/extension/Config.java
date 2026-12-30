@@ -90,7 +90,7 @@ public final class Config {
     }
 
     /** What the app applies: the stored block, unless the unlock timer opens it now. */
-    private static boolean effective(String key) {
+    static boolean effective(String key) {
         return storedBlocked(key) && !Timer.unlocks(key);
     }
 
@@ -393,16 +393,7 @@ public final class Config {
     /** Snapshot every lockable toggle's current value for the permanent lock. */
     public static void captureBaseline() {
         HashMap<String, Boolean> baseline = new HashMap<>();
-        baseline.put("block_feed", storedBlocked("block_feed"));
-        baseline.put("block_explore", storedBlocked("block_explore"));
-        baseline.put("block_reels", storedBlocked("block_reels"));
-        baseline.put("block_friends_lane", storedBlocked("block_friends_lane"));
-        baseline.put("block_stories", storedBlocked("block_stories"));
-        baseline.put("block_instants", storedBlocked("block_instants"));
-        baseline.put("block_notes", storedBlocked("block_notes"));
-        baseline.put("block_suggested", storedBlocked("block_suggested"));
-        baseline.put("block_ads", storedBlocked("block_ads"));
-        baseline.put("block_comments", storedBlocked("block_comments"));
+        for (String key : Settings.SURFACE_KEYS) baseline.put(key, storedBlocked(key));
         baseline.put("limit_following_feed", isFollowingFeedOnly());
         for (String key : NAV_KEYS) {
             baseline.put(key, getBlocked(key, navDefault(key)));
@@ -452,67 +443,6 @@ public final class Config {
         SharedPreferences prefs = prefs();
         if (prefs == null) return;
         prefs.edit().putString("landing_page", value).apply();
-    }
-
-    /**
-     * The app version whose release notes have already been shown, or null on a
-     * fresh install. Compared against the installed version on launch so the
-     * "What's new" card appears exactly once after an update.
-     */
-    public static String getLastSeenVersion() {
-        SharedPreferences prefs = prefs();
-        return prefs == null ? null : prefs.getString("last_seen_version", null);
-    }
-
-    public static void setLastSeenVersion(String value) {
-        SharedPreferences prefs = prefs();
-        if (prefs == null || value == null) return;
-        prefs.edit().putString("last_seen_version", value).apply();
-    }
-
-    /**
-     * Tag of the newest release the last update check found ahead of the running
-     * version ("v456-0-0-24-78"), or null when the check found nothing newer. Drives
-     * the red dot on the settings tab between launches.
-     */
-    public static String getLatestKnownRelease() {
-        SharedPreferences prefs = prefs();
-        return prefs == null ? null : prefs.getString("latest_known_release", null);
-    }
-
-    public static void setLatestKnownRelease(String tag) {
-        SharedPreferences prefs = prefs();
-        if (prefs == null) return;
-        if (tag == null) prefs.edit().remove("latest_known_release").apply();
-        else prefs.edit().putString("latest_known_release", tag).apply();
-    }
-
-    /**
-     * Tag of the release whose "Update available" page was closed without updating,
-     * or null. From then on that release is announced by a smaller reminder card.
-     */
-    public static String getDismissedUpdate() {
-        return getString("update_dismissed_tag", null);
-    }
-
-    public static void setDismissedUpdate(String tag) {
-        putString("update_dismissed_tag", tag);
-    }
-
-    /** Launches since the dismissed release was last announced. */
-    public static int getLaunchesSinceUpdateReminder() {
-        SharedPreferences prefs = prefs();
-        try {
-            return prefs == null ? 0 : prefs.getInt("update_reminder_launches", 0);
-        } catch (ClassCastException e) {
-            return 0;
-        }
-    }
-
-    public static void setLaunchesSinceUpdateReminder(int launches) {
-        SharedPreferences prefs = prefs();
-        if (prefs == null) return;
-        prefs.edit().putInt("update_reminder_launches", launches).apply();
     }
 
     public static void setNeedsRestart() { sNeedsRestart = true; }

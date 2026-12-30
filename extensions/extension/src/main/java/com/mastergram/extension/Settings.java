@@ -1066,9 +1066,8 @@ public final class Settings {
             return;
         }
         showConfirm(context, "Enable permanent lock?",
-                "This is permanent for this installation. You will no longer be able to "
-                        + "re-enable Home feed, Explore, Reels or Stories, or turn off Following feed "
-                        + "only, without reinstalling the app.",
+                "Everything hidden now, including bottom bar icons, stays hidden, and Following "
+                        + "feed only stays on if it is on. Only reinstalling the app undoes this.",
                 "Enable lock", ERROR, ON_ERROR,
                 () -> {
                     Config.enableHardcoreMode();

@@ -30,18 +30,18 @@ public final class Hiders {
         if (root == null) return;
         ViewTreeObserver observer = root.getViewTreeObserver();
         // Notes tray (also taken out of the inbox's list, see onListUpdate), Instants entry-points.
-        observer.addOnGlobalLayoutListener(new VisibilityHider(root, "block_notes", "cf_hub_recycler_view"));
-        observer.addOnGlobalLayoutListener(new VisibilityHider(root, "block_instants",
+        observer.addOnGlobalLayoutListener(new VisibilityHider(root, "block_notes", null, "cf_hub_recycler_view"));
+        observer.addOnGlobalLayoutListener(new VisibilityHider(root, "block_instants", null,
                 "creation_entrypoint", "direct_quick_snap_consumption_preview"));
         // Notifications ("heart") button in the feed header. Opt-in (default visible).
         // Scoped to the feed action bar's right button container: the target view id
         // ("notification") is shared with the unread-DM badge on the Direct tab, so
         // an unscoped search could hide that badge instead.
         observer.addOnGlobalLayoutListener(new VisibilityHider(root, "block_notifications",
-                false, false, "action_bar_buttons_container_right", "notification"));
+                "action_bar_buttons_container_right", "notification"));
         // On large screens that button is a tab of the side rail.
         observer.addOnGlobalLayoutListener(new VisibilityHider(root, "block_notifications",
-                false, false, "ls_nav_bar", "news_tab"));
+                "ls_nav_bar", "news_tab"));
         // Threads button in the profile header.
         observer.addOnGlobalLayoutListener(new ThreadsButtonHider(root));
         // Bottom-navigation icons, each shown/hidden independently. These use the
@@ -50,11 +50,11 @@ public final class Hiders {
         // icon stays to take it over. Reels defaults to hidden, matching the old
         // "blocking reels hid its tab" behaviour.
         observer.addOnGlobalLayoutListener(new HomeTabHider(root));
-        observer.addOnGlobalLayoutListener(new VisibilityHider(root, "nav_show_search", true, true, null, "search_tab"));
-        observer.addOnGlobalLayoutListener(new VisibilityHider(root, "nav_show_reels", false, true, null, "clips_tab"));
-        observer.addOnGlobalLayoutListener(new VisibilityHider(root, "nav_show_create", true, true, null, "creation_tab"));
-        observer.addOnGlobalLayoutListener(new VisibilityHider(root, "nav_show_direct", true, true, null, "direct_tab"));
-        observer.addOnGlobalLayoutListener(new VisibilityHider(root, "nav_show_profile", true, true, null, "profile_tab"));
+        observer.addOnGlobalLayoutListener(new VisibilityHider(root, "nav_show_search", null, "search_tab"));
+        observer.addOnGlobalLayoutListener(new VisibilityHider(root, "nav_show_reels", null, "clips_tab"));
+        observer.addOnGlobalLayoutListener(new VisibilityHider(root, "nav_show_create", null, "creation_tab"));
+        observer.addOnGlobalLayoutListener(new VisibilityHider(root, "nav_show_direct", null, "direct_tab"));
+        observer.addOnGlobalLayoutListener(new VisibilityHider(root, "nav_show_profile", null, "profile_tab"));
         // "Friends" tab in the Reels viewer header.
         observer.addOnGlobalLayoutListener(new FriendsLaneHider(root));
         // Cold-start landing-page redirect.
@@ -376,30 +376,19 @@ public final class Hiders {
     static final class VisibilityHider implements ViewTreeObserver.OnGlobalLayoutListener {
         private final ViewGroup root;
         private final String key;
-        private final boolean defaultValue;
-        private final boolean invert;
         private final String scope;
         private final String[] names;
         /** Set once something was hidden, so turning the toggle off restores it. */
         private boolean everHid;
 
-        VisibilityHider(ViewGroup root, String key, String... names) {
-            this(root, key, true, false, null, names);
-        }
-
         /**
-         * @param defaultValue value used when the preference is unset
-         * @param invert       when true the preference means "shown" rather than
-         *                     "hidden" (used for the nav_show_* toggles)
-         * @param scope        optional container resource name to search within,
-         *                     so a view id reused elsewhere is only touched inside it
+         * @param key   a block_* surface, or a nav_show_* bottom-bar icon
+         * @param scope optional container resource name to search within, so a view
+         *              id reused elsewhere is only touched inside it
          */
-        VisibilityHider(ViewGroup root, String key, boolean defaultValue, boolean invert,
-                        String scope, String... names) {
+        VisibilityHider(ViewGroup root, String key, String scope, String... names) {
             this.root = root;
             this.key = key;
-            this.defaultValue = defaultValue;
-            this.invert = invert;
             this.scope = scope;
             this.names = names;
         }
@@ -412,10 +401,9 @@ public final class Hiders {
             // Instants "+" overlay and the Notes tray) live in the DM-inbox
             // subtree, which is a sibling of the tab bar, not a descendant. The
             // tab bar's ViewTreeObserver still fires for those layout passes.
-            // Nav icons go through Config, which knows the ones a mode forces.
-            boolean pref = key.startsWith("nav_show_") ? Config.isNavTabShown(key)
-                    : Config.getBlocked(key, defaultValue);
-            boolean hidden = invert ? !pref : pref; // invert: pref true = shown
+            // Both go through Config, which knows what a mode or a running timer opens.
+            boolean hidden = key.startsWith("nav_show_")
+                    ? !Config.isNavTabShown(key) : Config.effective(key);
             // Nothing to hide and nothing hidden before: skip searching the window.
             if (!hidden && !everHid) return;
             everHid |= hidden;

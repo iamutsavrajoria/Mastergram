@@ -203,6 +203,8 @@ if [ -n "${MASTERGRAM_KEYSTORE_PASS:-}" ]; then
     fi
     SIGN_WITH_APKSIGNER=1
     ARGS+=(--unsigned)
+elif [ -n "${MASTERGRAM_UNSIGNED:-}" ]; then
+    ARGS+=(--unsigned)   # the workflow signs it in a later step
 fi
 ARGS+=("$APK")
 "$JAVA_BIN" "${ARGS[@]}"

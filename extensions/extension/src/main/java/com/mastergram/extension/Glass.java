@@ -1,9 +1,14 @@
 package com.mastergram.extension;
 
+import android.animation.TimeInterpolator;
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.res.Configuration;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.PixelFormat;
+import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -14,6 +19,9 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
+import android.view.animation.AccelerateDecelerateInterpolator;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.LinearInterpolator;
 
 /**
  * The glass look: translucent surfaces with a lit top edge and a hairline rim,
@@ -131,10 +139,77 @@ final class Glass {
         return pane;
     }
 
-    /** Marks the background this class gave the bar, so it is applied only once. */
+    /**
+     * The bar's background: the glass pill, and on it a capsule under the selected
+     * tab that glides to the next one. The edge facing the move leads and the
+     * other follows, so the capsule stretches on the way.
+     */
     private static final class BarGlass extends InsetDrawable {
-        BarGlass(Drawable pill, int side, int top, int bottom) {
-            super(pill, side, top, side, bottom);
+        private final Paint capsule = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF box = new RectF();
+        private final int side, top, bottom, gap, maxHalf;
+        private float left = -1f, right = -1f;
+        private int targetLeft = -1, targetRight = -1;
+        private ValueAnimator glide;
+
+        BarGlass(Context context, Drawable pill, boolean dark) {
+            // Measured against the stock floating bar: 16dp in from the sides, 54dp tall.
+            super(pill, Settings.dp(context, 16), Settings.dp(context, 8),
+                    Settings.dp(context, 16), Settings.dp(context, 14));
+            side = Settings.dp(context, 16);
+            top = Settings.dp(context, 8);
+            bottom = Settings.dp(context, 14);
+            gap = Settings.dp(context, 4);
+            maxHalf = Settings.dp(context, 34);
+            capsule.setColor(dark ? 0x3DFFFFFF : 0x17000000);
+        }
+
+        /** Move under the bar's selected tab, if it changed. Cheap enough for every frame. */
+        void follow(ViewGroup bar) {
+            for (int i = 0; i < bar.getChildCount(); i++) {
+                View tab = bar.getChildAt(i);
+                if (!tab.isSelected() || tab.getVisibility() != View.VISIBLE || tab.getWidth() == 0) continue;
+                int centre = (tab.getLeft() + tab.getRight()) / 2;
+                int half = Math.min(maxHalf, tab.getWidth() / 2);
+                moveTo(Math.max(side + gap, centre - half),
+                        Math.min(bar.getWidth() - side - gap, centre + half));
+                return;
+            }
+        }
+
+        private void moveTo(int newLeft, int newRight) {
+            if (newLeft == targetLeft && newRight == targetRight) return;
+            targetLeft = newLeft;
+            targetRight = newRight;
+            if (glide != null) glide.cancel();
+            if (left < 0) {
+                left = newLeft;
+                right = newRight;
+                invalidateSelf();
+                return;
+            }
+            float fromLeft = left, fromRight = right;
+            boolean rightwards = newLeft > fromLeft;
+            TimeInterpolator lead = new DecelerateInterpolator(2f);
+            TimeInterpolator trail = new AccelerateDecelerateInterpolator();
+            glide = ValueAnimator.ofFloat(0f, 1f).setDuration(320);
+            glide.setInterpolator(new LinearInterpolator());
+            glide.addUpdateListener(a -> {
+                float t = (float) a.getAnimatedValue();
+                float fast = lead.getInterpolation(t), slow = trail.getInterpolation(t);
+                left = fromLeft + (newLeft - fromLeft) * (rightwards ? slow : fast);
+                right = fromRight + (newRight - fromRight) * (rightwards ? fast : slow);
+                invalidateSelf();
+            });
+            glide.start();
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            super.draw(canvas);
+            if (left < 0) return;
+            box.set(left, getBounds().top + top + gap, right, getBounds().bottom - bottom - gap);
+            canvas.drawRoundRect(box, box.height() / 2f, box.height() / 2f, capsule);
         }
     }
 
@@ -144,14 +219,17 @@ final class Glass {
      */
     static void installTabBar(ViewGroup handle) {
         if (handle == null || !isEnabled()) return;
-        handle.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+        // Before every frame, not only on layout: picking a tab only redraws the bar.
+        handle.getViewTreeObserver().addOnPreDrawListener(() -> {
             try {
                 ViewGroup bar = Hiders.tabBar(handle);
-                if (bar == null || bar.getBackground() instanceof BarGlass || !isPhoneBar(bar)) return;
-                paint(bar);
+                if (bar == null || !isPhoneBar(bar)) return true;
+                if (!(bar.getBackground() instanceof BarGlass)) paint(bar);
+                ((BarGlass) bar.getBackground()).follow(bar);
             } catch (Throwable ignored) {
                 // the plain bar is fine; taking Instagram down is not
             }
+            return true;
         });
     }
 
@@ -170,9 +248,7 @@ final class Glass {
         int top = bar.getPaddingTop();
         int right = bar.getPaddingRight();
         int bottom = bar.getPaddingBottom();
-        // Measured against the stock floating bar: 16dp in from the sides, 54dp tall.
-        bar.setBackground(new BarGlass(pill, Settings.dp(context, 16), Settings.dp(context, 8),
-                Settings.dp(context, 14)));
+        bar.setBackground(new BarGlass(context, pill, dark));
         // An InsetDrawable reports its insets as padding, which would move the icons.
         bar.setPadding(left, top, right, bottom);
     }
