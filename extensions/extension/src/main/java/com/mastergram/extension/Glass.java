@@ -14,6 +14,7 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
@@ -219,18 +220,62 @@ final class Glass {
      */
     static void installTabBar(ViewGroup handle) {
         if (handle == null || !isEnabled()) return;
+        // The search field is built with its page, so look again after each layout.
+        handle.getViewTreeObserver().addOnGlobalLayoutListener(() -> frostSearch(handle.getRootView()));
         // Before every frame, not only on layout: picking a tab only redraws the bar.
         handle.getViewTreeObserver().addOnPreDrawListener(() -> {
             try {
                 ViewGroup bar = Hiders.tabBar(handle);
                 if (bar == null || !isPhoneBar(bar)) return true;
                 if (!(bar.getBackground() instanceof BarGlass)) paint(bar);
+                clearTabHighlights(bar, 2);
                 ((BarGlass) bar.getBackground()).follow(bar);
             } catch (Throwable ignored) {
                 // the plain bar is fine; taking Instagram down is not
             }
             return true;
         });
+    }
+
+    private static final class SearchGlass extends LayerDrawable {
+        SearchGlass(Drawable pane) {
+            super(new Drawable[] {pane});
+        }
+    }
+
+    /** Give the search field's pill the glass look. It stays where Instagram put it. */
+    private static void frostSearch(View window) {
+        try {
+            int id = Hiders.resolveId(window.getContext(), "action_bar_search_edit_text");
+            View pill = id == 0 ? null : window.findViewById(id);
+            // The pill's background may belong to the field or to a wrapper around it.
+            for (int up = 0; pill != null && pill.getBackground() == null && up < 2; up++) {
+                pill = pill.getParent() instanceof View ? (View) pill.getParent() : null;
+            }
+            if (pill == null || pill.getBackground() == null
+                    || pill.getBackground() instanceof SearchGlass) return;
+            int night = pill.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+            if (night == Configuration.UI_MODE_NIGHT_NO) return;
+            int left = pill.getPaddingLeft(), top = pill.getPaddingTop();
+            int right = pill.getPaddingRight(), bottom = pill.getPaddingBottom();
+            pill.setBackground(new SearchGlass(
+                    pane(pill.getContext(), 0x2BFFFFFF, 0x12FFFFFF, 0x47FFFFFF, 22f, 22f)));
+            pill.setPadding(left, top, right, bottom);
+        } catch (Throwable ignored) {
+            // the stock pill is fine; taking Instagram down is not
+        }
+    }
+
+    /**
+     * Instagram gives each tab button its own selected pill, which would sit under
+     * the gliding one. It is set again on every switch, so this runs every frame.
+     */
+    private static void clearTabHighlights(ViewGroup parent, int depth) {
+        for (int i = 0; i < parent.getChildCount(); i++) {
+            View child = parent.getChildAt(i);
+            if (child.getBackground() instanceof StateListDrawable) child.setBackground(null);
+            if (depth > 1 && child instanceof ViewGroup) clearTabHighlights((ViewGroup) child, depth - 1);
+        }
     }
 
     private static boolean isPhoneBar(View bar) {

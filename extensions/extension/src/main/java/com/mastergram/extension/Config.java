@@ -58,8 +58,7 @@ public final class Config {
     private static volatile boolean sDefaultsSettled;
 
     /**
-     * New installations start with Reels content allowed and the Reels icon hidden
-     * from the bottom bar ({@code block_reels} and {@code nav_show_reels} both default
+     * New installations start with Reels content allowed ({@code block_reels} defaults
      * to false). Installations from before kept {@code block_reels} implicit at
      * true, so it is written out for them once and their Reels stay blocked. An empty
      * preference file is a new installation; the marker key keeps this a one-off.
@@ -274,14 +273,6 @@ public final class Config {
     public static boolean arePopupsHidden() { return getBlocked("hide_toasts", true); }
 
     /**
-     * Bottom-navigation icon visibility, stored per tab as {@code nav_show_<tab>}
-     * (true = shown). Independent of the content blocks, so hiding the Reels
-     * *icon* is decoupled from blocking Reels *content*. Reels defaults to hidden
-     * to preserve the previous behaviour (blocking reels used to also hide the tab).
-     */
-    public static boolean isReelsTabShown() { return getBlocked("nav_show_reels", false); }
-
-    /**
      * Whether the Home icon is on the bar (issue #127). Long-pressing a tab is the
      * only way into the settings: with Home hidden the gesture moves to the first
      * icon left on the bar, so Home only goes once another icon is there to take
@@ -336,9 +327,9 @@ public final class Config {
             "nav_show_direct", "nav_show_profile",
     };
 
-    /** Only Reels defaults to hidden; see {@link #isReelsTabShown()}. */
+    /** Every icon is shown, except Reels while Reels itself is blocked. */
     public static boolean navDefault(String key) {
-        return !"nav_show_reels".equals(key);
+        return !"nav_show_reels".equals(key) || !storedBlocked("block_reels");
     }
 
     /** Whether the bottom-bar icon for a {@code nav_show_*} key is currently shown. */

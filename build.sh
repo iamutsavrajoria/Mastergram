@@ -9,7 +9,7 @@
 #   --clone     install side-by-side as a separate package (com.mastergram.android)
 #   --dev       produce mastergram-dev.apk (com.mastergram.android.dev)
 #   --download  also apply Piko's "Download media" patch (posts, reels, stories,
-#               highlights). Needs Piko v3.13.0 saved as tools/piko.mpp, and
+#               highlights) and a few extras. Needs Piko v3.13.0 saved as tools/piko.mpp, and
 #               Instagram 458.0.0.58.163 (arm64). Piko adds its own settings screen.
 #   --install   install the result on the connected ADB device
 #
@@ -172,7 +172,9 @@ if [ "$DOWNLOAD" -eq 1 ]; then
     echo "==> Adding Piko's download patch"
     mkdir -p "$DIR/build"
     STEP="$DIR/build/with-download.apk"
-    "$JAVA_BIN" -jar "$CLI" patch -p "$PIKO" -e "Download media" --exclusive --unsigned \
+    "$JAVA_BIN" -jar "$CLI" patch -p "$PIKO" -e "Download media" -e "Copy comment" -e "Copy media comment" \
+        -e "Custom font" -e "Change like animation" -e "Customise story ring size" \
+        -e "Customise story timestamp" -e "Custom sharing domain" --exclusive --unsigned \
         -f -r "$DIR/build/patch-report-download.json" -o "$STEP" "$APK"
     APK="$STEP"
 fi

@@ -699,10 +699,32 @@ public final class Settings {
         addSectionRow(context, app, "moon", "Display and popups", displaySummary(),
                 () -> pages.open("Display and popups", "How Instagram looks and talks to you.",
                         Settings::buildDisplay));
+        if (downloadSettings() != null) {
+            addSectionRow(context, app, "download", "Downloads and extras", "Saving, comments, stories",
+                    Settings::openDownloadSettings);
+        }
         addSectionRow(context, app, "heart", "About", "Made by Utsav Rajoria",
                 () -> pages.open("Utsav Rajoria", "Creator of this app. Free software under GPLv3.",
                         Settings::buildAbout));
         sealGroup(context, app);
+    }
+
+    /** The download add-on's own screen, or null when the APK was built without it. */
+    private static java.lang.reflect.Method downloadSettings() {
+        try {
+            return Class.forName("app.morphe.extension.instagram.settings.preference.fragments.FragmentHook")
+                    .getMethod("startSettings");
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static void openDownloadSettings() {
+        try {
+            downloadSettings().invoke(null);
+        } catch (Exception e) {
+            android.util.Log.w("Mastergram", "Could not open the download settings", e);
+        }
     }
 
     /** Whether a surface is hidden, with that key's own default. */
@@ -745,7 +767,7 @@ public final class Settings {
         Runnable refresh = preview::refresh;
         addRow(context, nav, "Home", "nav_show_home", Config.getBlocked("nav_show_home", true), refresh);
         addRow(context, nav, "Search", "nav_show_search", Config.getBlocked("nav_show_search", true), refresh);
-        addRow(context, nav, "Reels", "nav_show_reels", Config.getBlocked("nav_show_reels", false), refresh);
+        addRow(context, nav, "Reels", "nav_show_reels", Config.getBlocked("nav_show_reels", Config.navDefault("nav_show_reels")), refresh);
         addRow(context, nav, "Create", "nav_show_create", Config.getBlocked("nav_show_create", true), refresh);
         addRow(context, nav, "Messages", "nav_show_direct", Config.getBlocked("nav_show_direct", true), refresh);
         addRow(context, nav, "Profile", "nav_show_profile", Config.getBlocked("nav_show_profile", true), refresh);
