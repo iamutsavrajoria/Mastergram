@@ -156,6 +156,8 @@ jobs:
           key="$RUNNER_TEMP/signing-key.p12"
           trap 'rm -f "$key"' EXIT
           printf %s "$SIGNING_KEY_B64" | base64 -d > "$key"
+          # The saved password can end in a line break, which the keystore rejects.
+          export SIGNING_PASSWORD="$(printf %s "$SIGNING_PASSWORD")"
           "$APKSIGNER" sign --ks "$key" --ks-pass env:SIGNING_PASSWORD --key-pass env:SIGNING_PASSWORD \
             --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
             --v4-signing-enabled false Instagram.apk
