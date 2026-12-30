@@ -133,8 +133,8 @@ final class Glass {
 
     /** Marks the background this class gave the bar, so it is applied only once. */
     private static final class BarGlass extends InsetDrawable {
-        BarGlass(Drawable pill, int side, int edge) {
-            super(pill, side, edge, side, edge);
+        BarGlass(Drawable pill, int side, int top, int bottom) {
+            super(pill, side, top, side, bottom);
         }
     }
 
@@ -170,7 +170,9 @@ final class Glass {
         int top = bar.getPaddingTop();
         int right = bar.getPaddingRight();
         int bottom = bar.getPaddingBottom();
-        bar.setBackground(new BarGlass(pill, Settings.dp(context, 10), Settings.dp(context, 3)));
+        // Measured against the stock floating bar: 16dp in from the sides, 54dp tall.
+        bar.setBackground(new BarGlass(pill, Settings.dp(context, 16), Settings.dp(context, 8),
+                Settings.dp(context, 14)));
         // An InsetDrawable reports its insets as padding, which would move the icons.
         bar.setPadding(left, top, right, bottom);
     }

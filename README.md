@@ -1,11 +1,25 @@
-# Instagram*
+<p align="center"><img src=".github/icon.svg" width="128" alt="Instagram* icon"></p>
 
-A personal Instagram mod for Android by
+<h1 align="center">Instagram*</h1>
+
+<p align="center"><b>A calmer Instagram for Android: hide what distracts you and download what you like.</b></p>
+
+<p align="center">
+  <a href="https://github.com/iamutsavrajoria/mastergram/actions/workflows/build-apk.yml"><img src="https://img.shields.io/github/actions/workflow/status/iamutsavrajoria/mastergram/build-apk.yml?branch=main&style=for-the-badge&label=build" alt="Build status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-e07b39?style=for-the-badge" alt="License: GPL-3.0"></a>
+  <img src="https://img.shields.io/badge/android-9%2B-2a7f8f?style=for-the-badge&logo=android&logoColor=white" alt="Android 9 or later">
+  <a href="https://github.com/iamutsavrajoria/mastergram/stargazers"><img src="https://img.shields.io/github/stars/iamutsavrajoria/mastergram?style=for-the-badge&color=2a7f8f" alt="Stars"></a>
+</p>
+
+---
+
+## About
+
+Instagram* is a personal mod by
 [Utsav Rajoria](https://github.com/iamutsavrajoria)
-([Instagram](https://www.instagram.com/iamutsavrajoria/)).
-
-It patches the official Instagram app: hide what distracts you, keep what you
-use, and download posts, Reels and stories.
+([Instagram](https://www.instagram.com/iamutsavrajoria/)). It patches the
+official Instagram app, so you keep your messages and friends and switch off the
+parts that waste your time.
 
 This is an unofficial mod, not made or endorsed by Instagram or Meta. It breaks
 Instagram's terms of use, so your account could be restricted. Use it at your
