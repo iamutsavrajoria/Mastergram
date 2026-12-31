@@ -161,7 +161,7 @@ final class Glass {
             top = Settings.dp(context, 8);
             bottom = Settings.dp(context, 14);
             gap = Settings.dp(context, 4);
-            maxHalf = Settings.dp(context, 34);
+            maxHalf = Settings.dp(context, 36);
             capsule.setColor(dark ? 0x3DFFFFFF : 0x17000000);
         }
 
@@ -220,8 +220,6 @@ final class Glass {
      */
     static void installTabBar(ViewGroup handle) {
         if (handle == null || !isEnabled()) return;
-        // The search field is built with its page, so look again after each layout.
-        handle.getViewTreeObserver().addOnGlobalLayoutListener(() -> frostSearch(handle.getRootView()));
         // Before every frame, not only on layout: picking a tab only redraws the bar.
         handle.getViewTreeObserver().addOnPreDrawListener(() -> {
             try {
@@ -237,29 +235,46 @@ final class Glass {
         });
     }
 
-    private static final class SearchGlass extends LayerDrawable {
-        SearchGlass(Drawable pane) {
+    private static final class FieldGlass extends LayerDrawable {
+        FieldGlass(Drawable pane) {
             super(new Drawable[] {pane});
         }
     }
 
-    /** Give the search field's pill the glass look. It stays where Instagram put it. */
-    private static void frostSearch(View window) {
+    /** The search field, and the "Add comment" field under a reel. */
+    private static final String[] FIELDS = {"action_bar_search_edit_text", "comment_composer_text_view"};
+
+    private static boolean fieldsWatched;
+
+    /**
+     * Give those fields' pills the glass look, in whichever window they open (the
+     * reel viewer has its own). They stay where Instagram put them.
+     */
+    static void installFields() {
+        if (fieldsWatched || !isEnabled()) return;
+        fieldsWatched = true;
+        Windows.add(window -> window.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+            for (String field : FIELDS) frostField(window, field);
+        }));
+    }
+
+    private static void frostField(View window, String name) {
         try {
-            int id = Hiders.resolveId(window.getContext(), "action_bar_search_edit_text");
+            int id = Hiders.resolveId(window.getContext(), name);
             View pill = id == 0 ? null : window.findViewById(id);
-            // The pill's background may belong to the field or to a wrapper around it.
+            // The pill may be the field or a wrapper around it; a full-width
+            // background is the strip behind it, which stays.
             for (int up = 0; pill != null && pill.getBackground() == null && up < 2; up++) {
                 pill = pill.getParent() instanceof View ? (View) pill.getParent() : null;
             }
-            if (pill == null || pill.getBackground() == null
-                    || pill.getBackground() instanceof SearchGlass) return;
+            if (pill == null || pill.getBackground() == null || pill.getBackground() instanceof FieldGlass
+                    || pill.getWidth() == 0 || pill.getWidth() >= window.getWidth()) return;
             int night = pill.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
             if (night == Configuration.UI_MODE_NIGHT_NO) return;
             int left = pill.getPaddingLeft(), top = pill.getPaddingTop();
             int right = pill.getPaddingRight(), bottom = pill.getPaddingBottom();
-            pill.setBackground(new SearchGlass(
-                    pane(pill.getContext(), 0x2BFFFFFF, 0x12FFFFFF, 0x47FFFFFF, 22f, 22f)));
+            pill.setBackground(new FieldGlass(
+                    pane(pill.getContext(), 0x2BFFFFFF, 0x12FFFFFF, 0x47FFFFFF, 24f, 24f)));
             pill.setPadding(left, top, right, bottom);
         } catch (Throwable ignored) {
             // the stock pill is fine; taking Instagram down is not

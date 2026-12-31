@@ -123,6 +123,7 @@ public final class Settings {
         ChatsFirstIntro.maybeShow(activity, () -> {});
         Glass.installTabBar(tabBar);
         Glass.installDialogs();
+        Glass.installFields();
     }
 
     /**
